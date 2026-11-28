@@ -41,6 +41,7 @@
     bge     3b
     subs    r7, r7, #1
     bge     2b
+    dsb
 4:  add     r10, r10, #2
     cmp     r3, r10
     bgt     1b

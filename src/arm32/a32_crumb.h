@@ -75,6 +75,9 @@ enum crumb_stage {
     CRUMB_NEXT_STAGE,   /* payload found, shutting down for the next stage */
     CRUMB_HANDOVER,     /* next_stage_enter, MMU off, jumping */
     CRUMB_REBOOT,       /* wdt_reboot() */
+    CRUMB_DIAG_FB0,     /* stripe 0: initial FB draw done */
+    CRUMB_TPIDR,        /* stripe 1: SCTLR.A cleared + TPIDRPRW zeroed */
+    CRUMB_EXC_STACKS,   /* stripe 2: exc_set_stacks() done, pre-VBAR */
     CRUMB_FAULT = 31,   /* unhandled exception (see the fault words) */
 };
 
