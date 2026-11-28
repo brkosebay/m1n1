@@ -105,8 +105,12 @@ union usb_setup_packet {
 #define USB_ENDPOINT_DESCRIPTOR                  0x05
 #define USB_DEVICE_QUALIFIER_DESCRIPTOR          0x06
 #define USB_OTHER_SPEED_CONFIGURATION_DESCRIPTOR 0x07
+#define USB_INTERFACE_ASSOCIATION_DESCRIPTOR     0x0b
 
 #define USB_CDC_INTERFACE_FUNCTIONAL_DESCRIPTOR 0x24
+#define USB_CDC_HEADER_SUBTYPE                  0x00
+#define USB_CDC_CALL_MGMT_SUBTYPE               0x01
+#define USB_CDC_ACM_SUBTYPE                     0x02
 #define USB_CDC_UNION_SUBTYPE                   0x06
 
 #define USB_CONFIGURATION_SELF_POWERED   0x40
@@ -181,6 +185,39 @@ struct usb_string_descriptor_languages {
     u8 bLength;
     u8 bDescriptorType;
     u16 wLANGID[];
+} PACKED;
+
+struct usb_interface_association_descriptor {
+    u8 bLength;
+    u8 bDescriptorType;
+    u8 bFirstInterface;
+    u8 bInterfaceCount;
+    u8 bFunctionClass;
+    u8 bFunctionSubClass;
+    u8 bFunctionProtocol;
+    u8 iFunction;
+} PACKED;
+
+struct cdc_header_functional_descriptor {
+    u8 bFunctionLength;
+    u8 bDescriptorType;
+    u8 bDescriptorSubtype;
+    u16 bcdCDC;
+} PACKED;
+
+struct cdc_call_mgmt_functional_descriptor {
+    u8 bFunctionLength;
+    u8 bDescriptorType;
+    u8 bDescriptorSubtype;
+    u8 bmCapabilities;
+    u8 bDataInterface;
+} PACKED;
+
+struct cdc_acm_functional_descriptor {
+    u8 bFunctionLength;
+    u8 bDescriptorType;
+    u8 bDescriptorSubtype;
+    u8 bmCapabilities;
 } PACKED;
 
 struct cdc_union_functional_descriptor {

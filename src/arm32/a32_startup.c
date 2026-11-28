@@ -208,6 +208,23 @@ void a32_diag_dump_panic(void)
     diag_puts_xy(8, 796, 0x00ffffff, 0x00400000, 1, tmp);
     diag_flush_band(756, height - 756);
 }
+
+void a32_diag_usb(u32 rgb, const char *l1, const char *l2)
+{
+    u32 width = (u32)cur_boot_args.video.width;
+    u32 height = (u32)cur_boot_args.video.height;
+
+    if (height < 1020)
+        return;
+
+    diag_rect(0, 880, 64, 128, rgb);
+    diag_rect(64, 880, width > 64 ? width - 64 : 0, 128, 0x00101828);
+    if (l1)
+        diag_puts_xy(72, 892, 0x00ffffff, 0x00101828, 2, l1);
+    if (l2)
+        diag_puts_xy(72, 948, 0x00ffff00, 0x00101828, 2, l2);
+    diag_flush_band(880, 128);
+}
 #endif
 
 /* What the 32-bit iBoot passes its kernel (XNU pexpert/arm/boot.h, revision 1) */
