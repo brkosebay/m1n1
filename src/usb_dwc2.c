@@ -180,7 +180,7 @@ u32 next_tx_fifo_addr = 0;
 static const struct usb_string_descriptor str_manufacturer =
     make_usb_string_descriptor("Asahi Linux");
 static const struct usb_string_descriptor str_product =
-    make_usb_string_descriptor("m1n1 uartproxy " BUILD_TAG);
+    make_usb_string_descriptor("m1n1 uartproxy");
 static const struct usb_string_descriptor str_serial_dummy = make_usb_string_descriptor("P-0");
 static const struct usb_string_descriptor *str_serial;
 
@@ -628,8 +628,8 @@ static void usb_dwc2_diag_flush(dwc2_dev_t *dev)
     u32 hw1 = read32(dev->regs + DWC2_GHWCFG1);
     u32 dsts = read32(dev->regs + DWC2_DSTS);
 
-    snprintf(l1, sizeof(l1), "USB:%s a=%u c=%u d=%u", diag_usb_state, diag_usb_addr, diag_usb_cfg,
-             diag_usb_dtr);
+    snprintf(l1, sizeof(l1), "USB:%s %s a=%u c=%u d=%u", diag_usb_state, BUILD_TAG, diag_usb_addr,
+             diag_usb_cfg, diag_usb_dtr);
     snprintf(l2, sizeof(l2), "hw1=%08x st=%u/%08x d=%x", hw1, diag_usb_stalls, diag_usb_last_stall,
              dsts & 0x7);
     a32_diag_usb(diag_usb_rgb, l1, l2);
