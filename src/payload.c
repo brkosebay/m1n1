@@ -376,11 +376,12 @@ int payload_run(void)
 {
     const char *target = adt_getprop(adt, 0, "target-type", NULL);
 #ifdef __arm__
-    /* Some 32-bit ADTs (such as iPhone 5 / N42) omit target-type and carry the board in model. */
-    if (!target)
-        target = adt_getprop(adt, 0, "model", NULL);
+    /* Some 32-bit ADTs (such as iPhone 5 / N42) omit target-type; their board
+     * name ("N42AP") is the first string of compatible while model is "iPhone5,2". */
     if (!target)
         target = adt_getprop(adt, 0, "compatible", NULL);
+    if (!target)
+        target = adt_getprop(adt, 0, "model", NULL);
 #endif
     if (target) {
         strcpy(expect_compatible, "apple,");
