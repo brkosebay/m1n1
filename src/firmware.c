@@ -297,6 +297,8 @@ int firmware_init(void)
         printf("OS FW version: %s (%s)\n", os_firmware.string, os_firmware.iboot);
     } else {
         printf("ADT: failed to find firmware-version\n");
+        os_firmware.string = "unknown";
+        os_firmware.iboot = "unknown";
         return -1;
     }
 
