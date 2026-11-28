@@ -37,6 +37,13 @@ _start:
     dsb
 #endif
 
+    /*
+     * iBEC hands over with MMU and caches off but only L1 cleaned; write
+     * back what it left in L2 before m1n1 stores anything uncached, as XNU
+     * does (see dcache_clean_inv_all_nostack). r8 survives.
+     */
+    bl      dcache_clean_inv_all_nostack
+
     /* A word holding a symbol reads as its link address until it is relocated */
     adr     r4, _start
     ldr     r5, .L_start
