@@ -434,6 +434,11 @@ void fb_init(bool clear)
     fb.size = cur_boot_args.video.stride * cur_boot_args.video.height;
     printf("fb init: %dx%d (%d) [s=%d] @%p\n", fb.width, fb.height, fb.depth, fb.stride, fb.hwptr);
 
+    if (!cur_boot_args.video.base || !fb.size) {
+        printf("fb: no framebuffer from boot_args\n");
+        return;
+    }
+
     mmu_add_mapping(cur_boot_args.video.base, cur_boot_args.video.base, ALIGN_UP(fb.size, 0x4000),
                     MAIR_IDX_NORMAL_NC, PERM_RW);
 

@@ -41,10 +41,19 @@ int uart_init(void)
 
 #ifdef __arm__
     /*
-     * On 32-bit production iBoot, the debug UART may be clock-gated off unless
-     * debug-uarts is enabled. Probe it under exc_guard so we never fault or
-     * spin forever on UTRSTAT_TXBE before framebuffer/USB come up.
+     * On 32-bit production iBoot, the debug UART is clock-gated off unless
+     * /chosen/debug-enabled is non-zero. On S5L8950X (A6), reading MMIO of a
+     * clock-gated peripheral stalls the AXI bus permanently without raising a
+     * Data Abort, so never touch uart_base when debug-enabled is 0.
      */
+    int chosen = adt_path_offset(adt, "/chosen");
+    u32 debug_enabled = 0;
+    if (chosen < 0 || ADT_GETPROP(adt, chosen, "debug-enabled", &debug_enabled) < 0 ||
+        !debug_enabled) {
+        uart_base = 0;
+        return -1;
+    }
+
     exc_count = 0;
     exc_guard = GUARD_MARK | GUARD_SILENT;
     ucon_from_iboot = read32(uart_base + UCON);

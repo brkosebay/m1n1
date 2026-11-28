@@ -129,8 +129,24 @@ void run_actions(void)
 
 #ifndef BRINGUP
     if (!usb_up) {
+#if defined(__arm__) && defined(M1N1_DIAG_FB)
+        printf("diag: entering usb_init()...\n");
+        if (fb.ptr && fb.height >= 80) {
+            fb_fill(0, fb.height - 80, fb.width, 80, int2rgb(0x0000ffff)); /* CYAN */
+            fb_update();
+        }
+#endif
         usb_init();
         usb_iodev_init();
+#if defined(__arm__) && defined(M1N1_DIAG_FB)
+        bool usb_ok = iodev_get_usage(IODEV_USB0) != 0;
+        printf("diag: usb_init() done, USB0=%s\n", usb_ok ? "READY" : "FAILED");
+        if (fb.ptr && fb.height >= 80) {
+            fb_fill(0, fb.height - 80, fb.width, 80,
+                    int2rgb(usb_ok ? 0x0000ff00 : 0x00ff00ff)); /* GREEN / MAGENTA */
+            fb_update();
+        }
+#endif
     }
 #endif
 
@@ -142,6 +158,9 @@ void run_actions(void)
 #ifdef __arm__
 void next_stage_enter(void *entry, u32 r0, u32 r1, u32 r2);
 void l2cache_shutdown(void);
+#ifdef M1N1_DIAG_FB
+void a32_diag_fill(u32 rgb);
+#endif
 
 /* The 32-bit chips: iBoot's picture stays up, and one core does all the work */
 void m1n1_main(void)
@@ -157,6 +176,11 @@ void m1n1_main(void)
     mmu_init();
     wdt_disable();
 
+#ifdef M1N1_DIAG_FB
+    /* Stage 3 (YELLOW): firmware, heapblock, MMU, and WDT disable complete */
+    a32_diag_fill(0x00ffff00);
+#endif
+
 #ifdef USE_FB
     fb_init(true);
     fb_display_logo();
@@ -164,6 +188,13 @@ void m1n1_main(void)
     fb_set_active(!cur_boot_args.video.display);
 #else
     fb_set_active(true);
+#endif
+#ifdef M1N1_DIAG_FB
+    /* Stage 4 (BLUE bar + console text): fb_init and fb_set_active complete */
+    if (fb.ptr && fb.height >= 80) {
+        fb_fill(0, fb.height - 80, fb.width, 80, int2rgb(0x000060ff));
+        fb_update();
+    }
 #endif
 #endif
 
