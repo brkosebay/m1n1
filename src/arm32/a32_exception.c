@@ -10,6 +10,10 @@ extern char _exc_stack_bot[0];
 
 void exc_set_stacks(void *stack_bottom);
 void exc_handler(u32 type, struct exc_info *ctx);
+#ifdef M1N1_DIAG_FB
+void a32_diag_stripe(u32 idx, u32 rgb, const char *label);
+void a32_diag_exc(u32 type, u32 pc, u32 rel, u32 lr, u32 fsr, u32 far);
+#endif
 
 volatile enum exc_guard_t exc_guard = GUARD_OFF;
 volatile int exc_count = 0;
@@ -37,6 +41,9 @@ static const char *const mode_names[32] = {
 void exception_initialize(void)
 {
     exc_set_stacks(_exc_stack_bot);
+#ifdef M1N1_DIAG_FB
+    a32_diag_stripe(2, 0x00ffc000, "2:EXC_SET_STACKS OK"); /* 2: GOLD */
+#endif
     /* Vectors at VBAR, not at the high or low fixed address */
     cp15_write(CP15_SCTLR, cp15_read(CP15_SCTLR) & ~SCTLR_V);
     cp15_write(CP15_VBAR, (u32)_vectors_start);
@@ -108,6 +115,9 @@ void exc_handler(u32 type, struct exc_info *ctx)
             break;
         case GUARD_OFF:
         default:
+#ifdef M1N1_DIAG_FB
+            a32_diag_exc(type, ctx->pc, ctx->pc - (u32)_base, ctx->lr, fsr, far);
+#endif
             printf("Unhandled exception, rebooting...\n");
             flush_and_reboot();
     }
