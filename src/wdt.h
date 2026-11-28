@@ -6,4 +6,11 @@
 void wdt_disable(void);
 void wdt_reboot(void);
 
+#ifdef __arm__
+/* 32-bit chips: see src/arm32/a32_wdt.c */
+void wdt_proxy_waiting(void);
+void wdt_proxy_connected(void);
+void wdt_handover(void);
+#endif
+
 #endif
