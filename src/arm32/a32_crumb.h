@@ -80,6 +80,9 @@ enum crumb_stage {
     CRUMB_EXC_STACKS,   /* stripe 2: exc_set_stacks() done, pre-VBAR */
     CRUMB_EXC_PRE_VBAR, /* SCTLR.V=0 + vector readback verified, pre-VBAR write */
     CRUMB_EXC_POST_VBAR,/* VBAR written (or skipped on !SecurityExt) + ISB */
+    CRUMB_USB_ENUM,     /* DWC2 ENUMDone / SET_ADDRESS (enumerated by host) */
+    CRUMB_USB_CONFIG,   /* host sent SET_CONFIGURATION(1) (USB configured) */
+    CRUMB_USB_OPEN,     /* host sent SET_CTRL_LINE_STATE DTR=1 */
     CRUMB_FAULT = 31,   /* unhandled exception (see the fault words) */
 };
 

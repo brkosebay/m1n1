@@ -41,7 +41,7 @@ static u64 wdt_regs(void)
     return wdt_base;
 }
 
-#if defined(A32_WDT_LINUX_SECS) && A32_WDT_LINUX_SECS > 0
+#if defined(A32_EARLY_WDT_SECS) || (defined(A32_WDT_LINUX_SECS) && A32_WDT_LINUX_SECS > 0)
 /* iBoot's wdt_enable() sequence */
 static void wdt_arm(u64 base, u32 ticks)
 {
@@ -85,6 +85,37 @@ void wdt_disable(void)
 void wdt_proxy_waiting(void)
 {
     a32_crumb_stage(CRUMB_PROXY_WAIT);
+}
+
+#define WDT_USB_DEBUG_SECS 120u
+
+static void wdt_usb_extend(void)
+{
+#ifdef A32_EARLY_WDT_SECS
+    u64 base = wdt_regs();
+
+    /* No printf here: runs from USB EP0 callbacks where fbcon output breaks timing */
+    if (wdt_early_armed && base)
+        wdt_arm(base, WDT_USB_DEBUG_SECS * WDT_TICKS_PER_SEC);
+#endif
+}
+
+void wdt_usb_enumerated(void)
+{
+    a32_crumb_stage(CRUMB_USB_ENUM);
+    wdt_usb_extend();
+}
+
+void wdt_usb_configured(void)
+{
+    a32_crumb_stage(CRUMB_USB_CONFIG);
+    wdt_usb_extend();
+}
+
+void wdt_usb_opened(void)
+{
+    a32_crumb_stage(CRUMB_USB_OPEN);
+    wdt_usb_extend();
 }
 
 void wdt_proxy_connected(void)
