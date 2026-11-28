@@ -15,6 +15,7 @@
 #include "malloc.h"
 #include "../utils.h"
 #include "../xnuboot.h"
+#include "a32_livelog.h"
 
 #include "../libfdt/libfdt.h"
 
@@ -37,6 +38,12 @@ static int dt_bufsize = 0;
 static void *initrd_start = NULL;
 static size_t initrd_size = 0;
 static char *chosen_params[MAX_CHOSEN_PARAMS][2];
+
+/* Where Linux's RAM starts: the start of RAM, or above m1n1 with the live boot log */
+static u32 linux_ram_base(void)
+{
+    return a32_livelog_active() ? a32_livelog_linux_base() : (u32)cur_boot_args.phys_base;
+}
 
 extern const char *const m1n1_version;
 
@@ -213,8 +220,8 @@ static int dt_set_chosen(void)
 
 static int dt_set_memory(void)
 {
-    u64 dram_min = cur_boot_args.phys_base;
-    u64 dram_size = cur_boot_args.mem_size;
+    u64 dram_min = linux_ram_base();
+    u64 dram_size = cur_boot_args.phys_base + cur_boot_args.mem_size - dram_min;
 
     int node = fdt_path_offset(dt, "/memory");
     if (node < 0)
@@ -345,7 +352,7 @@ int kboot_set_uboot(const char *name, const char *value)
 /* Heap memory at or above the kernel's window, where the decompressor does not write */
 static void *alloc_above_kernel(size_t size, size_t align)
 {
-    u32 floor = (u32)cur_boot_args.phys_base + KERNEL_WINDOW;
+    u32 floor = linux_ram_base() + KERNEL_WINDOW;
     u32 next = (u32)heapblock_alloc_aligned(0, align);
 
     if (next < floor)
@@ -355,7 +362,7 @@ static void *alloc_above_kernel(size_t size, size_t align)
 
 int kboot_prepare_dt(void *fdt)
 {
-    u32 floor = (u32)cur_boot_args.phys_base + KERNEL_WINDOW;
+    u32 floor = linux_ram_base() + KERNEL_WINDOW;
 
     if (initrd_start && initrd_size && (u32)initrd_start < floor) {
         void *moved = alloc_above_kernel(initrd_size, SZ_4K);
@@ -387,6 +394,8 @@ int kboot_prepare_dt(void *fdt)
         return -1;
     if (dt_set_memory())
         return -1;
+    if (a32_livelog_fdt(dt))
+        return -1;
 
     if (fdt_pack(dt))
         bail("FDT: fdt_pack() failed\n");
@@ -398,12 +407,13 @@ int kboot_prepare_dt(void *fdt)
 
 int kboot_boot(void *kernel)
 {
-    u32 base = cur_boot_args.phys_base;
+    u32 base = linux_ram_base();
 
     if (!dt)
         bail("kboot: no device tree prepared\n");
     if ((u32)kernel < base || (u32)kernel >= base + KERNEL_WINDOW)
-        bail("kboot: the kernel at %p is outside the first 128 MiB of RAM\n", kernel);
+        bail("kboot: the kernel at %p is outside the first 128 MiB of Linux's RAM (0x%x)\n",
+             kernel, base);
 
     u32 magic, start, end;
     memcpy(&magic, (u8 *)kernel + 0x24, 4);

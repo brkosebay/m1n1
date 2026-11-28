@@ -59,6 +59,28 @@ ifneq ($(A32_WDT_LINUX_SECS),0)
 BASE_CFLAGS += -DA32_WDT_LINUX_SECS=$(A32_WDT_LINUX_SECS) -DA32_WDT_BASE=$(A32_WDT_BASE)
 endif
 
+# A32_LIVELOG=1: core 1 stays in m1n1 and streams Linux's log ring over USB
+# while core 0 runs Linux (src/arm32/a32_livelog.c; linux-a9
+# docs/a6/n42-livelog.md). A32_LIVELOG_RING/_SIZE: the ring (1 MiB aligned,
+# at most 1 MiB); A32_LIVELOG_LINUX_BASE: where Linux's RAM starts (128 MiB
+# aligned, above the ring). Empty = the defaults in a32_livelog.h.
+A32_LIVELOG ?= 0
+A32_LIVELOG_RING ?=
+A32_LIVELOG_SIZE ?=
+A32_LIVELOG_LINUX_BASE ?=
+ifneq ($(A32_LIVELOG),0)
+BASE_CFLAGS += -DA32_LIVELOG
+ifneq ($(A32_LIVELOG_RING),)
+BASE_CFLAGS += -DA32_LIVELOG_RING=$(A32_LIVELOG_RING)
+endif
+ifneq ($(A32_LIVELOG_SIZE),)
+BASE_CFLAGS += -DA32_LIVELOG_SIZE=$(A32_LIVELOG_SIZE)
+endif
+ifneq ($(A32_LIVELOG_LINUX_BASE),)
+BASE_CFLAGS += -DA32_LIVELOG_LINUX_BASE=$(A32_LIVELOG_LINUX_BASE)
+endif
+endif
+
 CFLAGS := $(BASE_CFLAGS)
 
 LDFLAGS := -EL -marmelf --no-undefined -X -Bsymbolic \
@@ -77,6 +99,9 @@ ARM32_OBJECTS := $(patsubst %,arm32/%, \
 	a32_wdt.o \
 	a32_crumb.o \
 	a32_usb.o)
+ifneq ($(A32_LIVELOG),0)
+ARM32_OBJECTS += arm32/a32_livelog.o arm32/a32_livelog_asm.o
+endif
 
 # Orchard's reader for Apple's flash translation layers, from its Linux
 # driver (GPL-2.0-only; see src/arm32/sftl/README).
