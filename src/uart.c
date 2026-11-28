@@ -3,6 +3,7 @@
 #include <stdarg.h>
 
 #include "adt.h"
+#include "exception.h"
 #include "iodev.h"
 #include "types.h"
 #include "uart.h"
@@ -35,6 +36,24 @@ int uart_init(void)
         printf("!!! Failed to get UART reg property!\n");
         return -1;
     }
+
+#ifdef __arm__
+    /*
+     * On 32-bit production iBoot, the debug UART may be clock-gated off unless
+     * debug-uarts is enabled. Probe it under exc_guard so we never fault or
+     * spin forever on UTRSTAT_TXBE before framebuffer/USB come up.
+     */
+    exc_count = 0;
+    exc_guard = GUARD_MARK | GUARD_SILENT;
+    u32 ucon = read32(uart_base + UCON);
+    u32 utrstat = read32(uart_base + UTRSTAT);
+    exc_guard = GUARD_OFF;
+
+    if (exc_count || !(ucon & 0x0c) || !(utrstat & UTRSTAT_TXBE)) {
+        uart_base = 0;
+        return -1;
+    }
+#endif
 
     return 0;
 }
