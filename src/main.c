@@ -31,6 +31,7 @@
 #include "wdt.h"
 #ifdef __arm__
 #include "arm32/a32_crumb.h"
+#include "arm32/a32_livelog.h"
 #else
 #define a32_crumb_stage(x) do {} while (0)
 #endif
@@ -122,6 +123,12 @@ void run_actions(void)
 #endif
 #endif
 
+#ifdef __arm__
+    /* Live boot log: USB for core 1, the payload into Linux's RAM (a32_livelog.c) */
+    if (a32_livelog_prepare() == 0)
+        usb_up = true;
+#endif
+
     a32_crumb_stage(CRUMB_PAYLOAD);
     printf("Checking for payloads...\n");
 
@@ -129,6 +136,9 @@ void run_actions(void)
         printf("Valid payload found\n");
         return;
     }
+#ifdef __arm__
+    a32_livelog_abort();
+#endif
     fb_set_active(true);
 
     printf("No valid payload found\n");
@@ -232,7 +242,9 @@ void m1n1_main(void)
 
     main_storage_shutdown();
     exception_shutdown();
-    usb_iodev_shutdown();
+    /* With the live boot log, USB stays up: core 1 keeps it */
+    if (!a32_livelog_active())
+        usb_iodev_shutdown();
 #ifdef USE_FB
     fb_shutdown(next_stage.restore_logo);
 #endif
@@ -241,6 +253,7 @@ void m1n1_main(void)
 
     mmu_shutdown();
     l2cache_shutdown();
+    a32_livelog_launch();
 
     next_stage_enter(next_stage.entry, next_stage.args[0], next_stage.args[1], next_stage.args[2]);
 
