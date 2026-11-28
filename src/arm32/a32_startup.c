@@ -10,6 +10,7 @@
 #include "../uart.h"
 #include "../utils.h"
 #include "../xnuboot.h"
+#include "a32_crumb.h"
 
 #ifdef M1N1_DIAG_FB
 extern u8 _binary_build_font_bin_start[];
@@ -330,6 +331,7 @@ void _start_c(void *boot_args, void *base)
     cur_boot_args.rv1.mem_size_actual = ba->mem_size_actual;
 
     adt = (void *)(ba->devtree - ba->virt_base + ba->phys_base);
+    a32_crumb_stage(CRUMB_START_C);
 
 #ifdef M1N1_DIAG_FB
     a32_diag_clear();
@@ -366,12 +368,14 @@ void _start_c(void *boot_args, void *base)
 #endif
 
     exception_initialize();
+    a32_crumb_stage(CRUMB_EXC_INIT);
 
 #ifdef M1N1_DIAG_FB
     a32_diag_stripe(3, 0x00ffff00, "3:EXC_INIT+VBAR OK"); /* 3: YELLOW */
 #endif
 
     int ret = uart_init();
+    a32_crumb_stage(CRUMB_UART_INIT);
     UNUSED(ret);
 
 #ifdef M1N1_DIAG_FB
@@ -385,6 +389,7 @@ void _start_c(void *boot_args, void *base)
 
     uart_puts("Initializing");
     get_device_info();
+    a32_crumb_stage(CRUMB_DEVINFO);
 
 #ifdef M1N1_DIAG_FB
     {
@@ -396,6 +401,7 @@ void _start_c(void *boot_args, void *base)
 #endif
 
     time_init();
+    a32_crumb_stage(CRUMB_TIME_INIT);
 
 #ifdef M1N1_DIAG_FB
     a32_diag_stripe(6, 0x0000ff80, "6:TIME_INIT OK"); /* 6: TEAL */

@@ -29,6 +29,11 @@
 #include "usb.h"
 #include "utils.h"
 #include "wdt.h"
+#ifdef __arm__
+#include "arm32/a32_crumb.h"
+#else
+#define a32_crumb_stage(x) do {} while (0)
+#endif
 #include "xnuboot.h"
 
 struct vector_args next_stage;
@@ -117,6 +122,7 @@ void run_actions(void)
 #endif
 #endif
 
+    a32_crumb_stage(CRUMB_PAYLOAD);
     printf("Checking for payloads...\n");
 
     if (payload_run() == 0) {
@@ -136,8 +142,10 @@ void run_actions(void)
             fb_update();
         }
 #endif
+        a32_crumb_stage(CRUMB_USB_INIT);
         usb_init();
         usb_iodev_init();
+        a32_crumb_stage(CRUMB_USB_DONE);
 #if defined(__arm__) && defined(M1N1_DIAG_FB)
         bool usb_ok = iodev_get_usage(IODEV_USB0) != 0;
         printf("diag: usb_init() done, USB0=%s\n", usb_ok ? "READY" : "FAILED");
@@ -169,21 +177,25 @@ void m1n1_main(void)
     printf("Copyright The Asahi Linux Contributors\n");
     printf("Licensed under the MIT license\n\n");
 
+    a32_crumb_stage(CRUMB_MAIN);
     firmware_init();
 
     heapblock_init();
+    a32_crumb_stage(CRUMB_HEAP);
 
 #ifdef M1N1_DIAG_FB
     a32_diag_stripe(7, 0x0000ffff, "7:FW+HEAP OK"); /* 7: CYAN */
 #endif
 
     mmu_init();
+    a32_crumb_stage(CRUMB_MMU);
 
 #ifdef M1N1_DIAG_FB
     a32_diag_stripe(8, 0x000080ff, "8:MMU_INIT OK"); /* 8: SKY BLUE */
 #endif
 
     wdt_disable();
+    a32_crumb_stage(CRUMB_WDT);
 
 #ifdef M1N1_DIAG_FB
     a32_diag_stripe(9, 0x000000ff, "9:WDT_DISABLE OK"); /* 9: BLUE */
@@ -192,6 +204,7 @@ void m1n1_main(void)
 #ifdef USE_FB
     fb_init(true);
     fb_display_logo();
+    a32_crumb_stage(CRUMB_FB);
 #ifdef FB_SILENT_MODE
     fb_set_active(!cur_boot_args.video.display);
 #else
@@ -215,6 +228,7 @@ void m1n1_main(void)
     }
 
     printf("Preparing to run next stage at %p...\n", next_stage.entry);
+    a32_crumb_stage(CRUMB_NEXT_STAGE);
 
     main_storage_shutdown();
     exception_shutdown();
