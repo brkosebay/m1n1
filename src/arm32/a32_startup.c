@@ -251,6 +251,7 @@ void _start_c(void *boot_args, void *base);
 
 extern char _bss_start[0];
 extern char _bss_end[0];
+extern char _vectors_start[0];
 
 #define R_ARM_NONE     0
 #define R_ARM_RELATIVE 23
@@ -373,7 +374,14 @@ void _start_c(void *boot_args, void *base)
     a32_crumb_stage(CRUMB_EXC_INIT);
 
 #ifdef M1N1_DIAG_FB
-    a32_diag_stripe(3, 0x00ffff00, "3:EXC_INIT+VBAR OK"); /* 3: YELLOW */
+    {
+        char line[80];
+        char *p = diag_cat(line, cpu_has_vbar() ? "3:VBAR SET pfr1=" : "3:NO-VBAR pfr1=");
+        p = diag_cat_hex(p, cp15_read(CP15_ID_PFR1));
+        p = diag_cat(p, " v0=");
+        p = diag_cat_hex(p, read32((u32)_vectors_start));
+        a32_diag_stripe(3, 0x00ffff00, line); /* 3: YELLOW */
+    }
 #endif
 
     int ret = uart_init();

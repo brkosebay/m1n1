@@ -24,6 +24,7 @@ _vectors_start:
     b       v_fiq
 
 .macro vector name, type, back
+.globl \name
 \name:
     sub     lr, lr, #\back      @ the instruction that faulted
     push    {r0-r12, lr}
