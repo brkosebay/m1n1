@@ -17,6 +17,26 @@ _start:
     cpsid   aif, #0x13          @ SVC, IRQ/FIQ/abort masked
     mov     r8, r0              @ boot arguments
 
+#ifdef A32_EARLY_WDT_SECS
+    /*
+     * Arm the watchdog before anything that can hang, with iBoot's own
+     * wdt_enable() sequence (iBEC n42 12H321 @ 0xbff01bb4). It counts at
+     * 24 MHz; the proxy disarms it once the host talks to it, and
+     * next_stage_enter hands it over (wdt_handover).
+     */
+    ldr     r4, .L_wdt_base
+    mov     r5, #0
+    str     r5, [r4, #0xc]      @ CTRL = 0
+    ldr     r6, .L_wdt_ticks
+    str     r6, [r4, #0x4]      @ BITE = timeout
+    mov     r6, #0x80000000
+    str     r6, [r4, #0x0]      @ CUR = 0x80000000
+    mov     r6, #0xc
+    str     r6, [r4, #0xc]      @ CTRL = enable | reset enable
+    str     r5, [r4, #0x0]      @ CUR = 0
+    dsb
+#endif
+
     /* A word holding a symbol reads as its link address until it is relocated */
     adr     r4, _start
     ldr     r5, .L_start
@@ -48,6 +68,10 @@ _start:
 .L_stack_bot:   .word _stack_bot
 .L_rel_start:   .word _rel_start
 .L_rel_end:     .word _rel_end
+#ifdef A32_EARLY_WDT_SECS
+.L_wdt_base:    .word A32_WDT_BASE
+.L_wdt_ticks:   .word (A32_EARLY_WDT_SECS * 24000000)
+#endif
 
 .globl reboot
 .type reboot, %function
@@ -62,6 +86,9 @@ reboot:
 .globl next_stage_enter
 .type next_stage_enter, %function
 next_stage_enter:
+    push    {r0-r3, r4, lr}
+    bl      wdt_handover        @ disarm, or re-arm with A32_WDT_LINUX_SECS
+    pop     {r0-r3, r4, lr}
     mov     r12, r0
     mov     r0, r1
     mov     r1, r2
