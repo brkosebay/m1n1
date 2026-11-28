@@ -4,6 +4,7 @@
 #include "../iodev.h"
 #include "../uart.h"
 #include "../utils.h"
+#include "a32_crumb.h"
 
 extern char _vectors_start[0];
 extern char _exc_stack_bot[0];
@@ -115,6 +116,7 @@ void exc_handler(u32 type, struct exc_info *ctx)
             break;
         case GUARD_OFF:
         default:
+            a32_crumb_fault(type, ctx->pc, ctx->lr, far, fsr, ctx->spsr);
 #ifdef M1N1_DIAG_FB
             a32_diag_exc(type, ctx->pc, ctx->pc - (u32)_base, ctx->lr, fsr, far);
 #endif

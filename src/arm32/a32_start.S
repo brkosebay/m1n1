@@ -25,6 +25,12 @@ _start:
     ldr     r0, .L_stack_bot
     add     sp, r0, r9
 
+#ifdef A32_CRUMB_PHYS
+    /* Breadcrumb before anything that can hang; it uses no globals */
+    mov     r0, r8
+    bl      a32_crumb_entry
+#endif
+
     mov     r0, r9
     ldr     r1, .L_rel_start
     add     r1, r1, r9
