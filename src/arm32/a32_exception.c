@@ -42,6 +42,7 @@ static const char *const mode_names[32] = {
 void exception_initialize(void)
 {
     exc_set_stacks(_exc_stack_bot);
+    a32_crumb_stage(CRUMB_EXC_STACKS);
 #ifdef M1N1_DIAG_FB
     a32_diag_stripe(2, 0x00ffc000, "2:EXC_SET_STACKS OK"); /* 2: GOLD */
 #endif

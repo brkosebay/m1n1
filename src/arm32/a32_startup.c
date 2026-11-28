@@ -352,6 +352,7 @@ void _start_c(void *boot_args, void *base)
         diag_puts_xy(8, 608, 0x00cccccc, 0x00101018, 2, line);
         diag_flush_band(600, 56);
     }
+    a32_crumb_stage(CRUMB_DIAG_FB0);
 #endif
 
     /*
@@ -362,6 +363,7 @@ void _start_c(void *boot_args, void *base)
     sysop("isb");
 
     cp15_write(CP15_TPIDRPRW, 0);
+    a32_crumb_stage(CRUMB_TPIDR);
 
 #ifdef M1N1_DIAG_FB
     a32_diag_stripe(1, 0x00ff8000, "1:TPIDR+SCTLR.A=0 OK"); /* 1: ORANGE */
