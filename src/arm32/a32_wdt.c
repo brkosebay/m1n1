@@ -41,8 +41,7 @@ static u64 wdt_regs(void)
     return wdt_base;
 }
 
-#if defined(A32_EARLY_WDT_SECS) || (defined(A32_WDT_LINUX_SECS) && A32_WDT_LINUX_SECS > 0)
-/* iBoot's wdt_enable() sequence */
+/* iBoot's wdt_enable() sequence (CTRL = ENABLE | RESET_EN = 0xc) */
 static void wdt_arm(u64 base, u32 ticks)
 {
     write32(base + WDT_CTRL, 0);
@@ -50,8 +49,8 @@ static void wdt_arm(u64 base, u32 ticks)
     write32(base + WDT_CUR_TIME, 0x80000000);
     write32(base + WDT_CTRL, WDT_CTRL_ENABLE | WDT_CTRL_RESET_EN);
     write32(base + WDT_CUR_TIME, 0);
+    sysop("dsb");
 }
-#endif
 
 void wdt_disable(void)
 {
@@ -162,11 +161,11 @@ void wdt_reboot(void)
         return;
 
     a32_crumb_stage(CRUMB_REBOOT);
-    /* iBoot's wdt_system_reset() (iBEC n42 12H321 @ 0xbff01b84) */
-    write32(base + WDT_CTRL, 0);
-    write32(base + WDT_BITE_TIME, 1);
-    write32(base + WDT_CUR_TIME, 0x80000000);
-    write32(base + WDT_CTRL, WDT_CTRL_RESET_EN);
-    write32(base + WDT_CUR_TIME, 0);
+    /*
+     * Re-arm with both WDT_CTRL_ENABLE and WDT_CTRL_RESET_EN (0xc) and a ~44 ms
+     * bite (0x100000 ticks @ 24 MHz, matching 64-bit wdt.c). Writing only
+     * WDT_CTRL_RESET_EN (0x4) leaves the counter stopped on S5L8950X.
+     */
+    wdt_arm(base, 0x100000);
 }
 
