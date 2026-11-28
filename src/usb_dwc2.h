@@ -26,4 +26,6 @@ size_t usb_dwc2_write(dwc2_dev_t *dev, cdc_acm_pipe_id_t pipe, const void *buf, 
 size_t usb_dwc2_queue(dwc2_dev_t *dev, cdc_acm_pipe_id_t pipe, const void *buf, size_t count);
 void usb_dwc2_flush(dwc2_dev_t *dev, cdc_acm_pipe_id_t pipe);
 void usb_dwc2_handle_interrupts(dwc2_dev_t *dev);
+/* Soft connect: whether the host sees the device (DCTL.SftDisCon) */
+void usb_dwc2_set_pullup(dwc2_dev_t *dev, bool on);
 #endif

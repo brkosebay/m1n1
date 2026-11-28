@@ -1737,6 +1737,16 @@ void usb_dwc2_shutdown(dwc2_dev_t *dev)
     free(dev);
 }
 
+void usb_dwc2_set_pullup(dwc2_dev_t *dev, bool on)
+{
+    if (!dev)
+        return;
+    if (on)
+        clear32(dev->regs + DWC2_DCTL, DWC2_DCTL_SftDisCon);
+    else
+        set32(dev->regs + DWC2_DCTL, DWC2_DCTL_SftDisCon);
+}
+
 u8 usb_dwc2_getbyte(dwc2_dev_t *dev, cdc_acm_pipe_id_t pipe)
 {
     ringbuffer_t *host2device = dev->pipe[pipe].host2device;
