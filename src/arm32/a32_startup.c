@@ -3,12 +3,35 @@
 #include "../adt.h"
 #include "../exception.h"
 #include "../firmware.h"
+#include "../memory.h"
 #include "../smp.h"
 #include "string.h"
 #include "../types.h"
 #include "../uart.h"
 #include "../utils.h"
 #include "../xnuboot.h"
+
+#ifdef M1N1_DIAG_FB
+void a32_diag_fill(u32 rgb)
+{
+    u32 base = (u32)cur_boot_args.video.base;
+    u32 stride = (u32)cur_boot_args.video.stride;
+    u32 height = (u32)cur_boot_args.video.height;
+    size_t size = stride * height;
+
+    if (!base || !size)
+        return;
+
+    volatile u32 *p = (volatile u32 *)base;
+    size_t words = size / 4;
+    for (size_t i = 0; i < words; i++)
+        p[i] = rgb;
+
+    sysop("dsb");
+    if (mmu_active())
+        dc_cvac_range((void *)base, size);
+}
+#endif
 
 /* What the 32-bit iBoot passes its kernel (XNU pexpert/arm/boot.h, revision 1) */
 struct boot_args32 {
@@ -132,6 +155,11 @@ void _start_c(void *boot_args, void *base)
 
     adt = (void *)(ba->devtree - ba->virt_base + ba->phys_base);
 
+#ifdef M1N1_DIAG_FB
+    /* Stage 1 (RED): entered _start_c, boot_args32 copied, pre-uart/MMU */
+    a32_diag_fill(0x00ff0000);
+#endif
+
     cp15_write(CP15_TPIDRPRW, 0);
 
     exception_initialize();
@@ -142,6 +170,11 @@ void _start_c(void *boot_args, void *base)
     uart_puts("Initializing");
     get_device_info();
     time_init();
+
+#ifdef M1N1_DIAG_FB
+    /* Stage 2 (ORANGE): exception, uart, device info, and timebase initialized */
+    a32_diag_fill(0x00ff8000);
+#endif
 
     printf("CPU init (MIDR: 0x%x)...\n", cp15_read(CP15_MIDR));
     printf("boot_args at %p\n", boot_args);

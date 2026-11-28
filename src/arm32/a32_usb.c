@@ -151,7 +151,7 @@ static bool phy_is_ready(u64 phy, u32 clksel, u32 tune1, u32 tune2)
            read32(phy + OPHYUNK4) == OPHYUNK4_START;
 }
 
-static int usb_phy_init(int phy_node, u64 phy)
+static int usb_phy_init(int phy_node, u64 phy, u64 dwc2_regs)
 {
     /* Reference clock select: 0 = 12 MHz, 1 = 24 MHz, 2 = 48 MHz. These boards run it at 24. */
     u32 clksel = 1;
@@ -177,6 +177,15 @@ static int usb_phy_init(int phy_node, u64 phy)
             return -1;
     } else {
         printf("usb: unknown chip 0x%x, keeping the power states the boot stage left\n", chip_id);
+    }
+
+    /*
+     * Match iBEC (S5L8950X usb_phy_init): ungate the controller's own PCLK/HCLK
+     * immediately after enabling PMGR gates and before touching PHY registers.
+     */
+    if (read32(dwc2_regs + DWC2_PCGCTL) & (DWC2_PCGCTL_STOPPCLK | DWC2_PCGCTL_GATEHCLK)) {
+        clear32(dwc2_regs + DWC2_PCGCTL, DWC2_PCGCTL_STOPPCLK | DWC2_PCGCTL_GATEHCLK);
+        udelay(100);
     }
 
     if (!phy_is_ready(phy, clksel, tune1, tune2)) {
@@ -225,14 +234,8 @@ void usb_init(void)
 
     printf("usb: PHY at 0x%lx, controller at 0x%lx\n", phy, regs);
 
-    if (usb_phy_init(phy_node, phy))
+    if (usb_phy_init(phy_node, phy, regs))
         return;
-
-    /* The boot stage may have stopped the controller's own clocks as well */
-    if (read32(regs + DWC2_PCGCTL) & (DWC2_PCGCTL_STOPPCLK | DWC2_PCGCTL_GATEHCLK)) {
-        clear32(regs + DWC2_PCGCTL, DWC2_PCGCTL_STOPPCLK | DWC2_PCGCTL_GATEHCLK);
-        udelay(100);
-    }
 
     usb_type = USB_TYPE_DWC2;
 
