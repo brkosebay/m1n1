@@ -254,6 +254,18 @@ void mmu_init(void)
         dma_arena = heapblock_alloc_aligned(SECTION_SIZE, SECTION_SIZE);
     mmu_add_mapping((u32)dma_arena, (u32)dma_arena, SECTION_SIZE, MAIR_IDX_NORMAL_NC, PERM_RW);
 
+#ifdef A32_CRUMB_PHYS
+    /*
+     * Map the section holding PRAM breadcrumbs non-cacheable so every update
+     * reaches DRAM immediately and survives a watchdog reset without relying
+     * on cache write-back. On N42 (0xbfffc400) this covers 0xbff00000..0xbfffffff,
+     * above the framebuffer and heap.
+     */
+    mmu_add_mapping(ALIGN_DOWN((u32)A32_CRUMB_PHYS, SECTION_SIZE),
+                    ALIGN_DOWN((u32)A32_CRUMB_PHYS, SECTION_SIZE), SECTION_SIZE,
+                    MAIR_IDX_NORMAL_NC, PERM_RW);
+#endif
+
     if (!cpu_has_vbar()) {
         /*
          * Apple A6 (Swift) lacks Security Extensions / VBAR; map a 64-byte
