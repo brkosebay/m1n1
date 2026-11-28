@@ -78,6 +78,8 @@ enum crumb_stage {
     CRUMB_DIAG_FB0,     /* stripe 0: initial FB draw done */
     CRUMB_TPIDR,        /* stripe 1: SCTLR.A cleared + TPIDRPRW zeroed */
     CRUMB_EXC_STACKS,   /* stripe 2: exc_set_stacks() done, pre-VBAR */
+    CRUMB_EXC_PRE_VBAR, /* SCTLR.V=0 + vector readback verified, pre-VBAR write */
+    CRUMB_EXC_POST_VBAR,/* VBAR written (or skipped on !SecurityExt) + ISB */
     CRUMB_FAULT = 31,   /* unhandled exception (see the fault words) */
 };
 

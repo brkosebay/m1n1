@@ -101,6 +101,7 @@ static inline void write64_lo_hi(u64 addr, u64 val)
 #define CP15_MIDR    0, c0, c0, 0
 #define CP15_CTR     0, c0, c0, 1
 #define CP15_MPIDR   0, c0, c0, 5
+#define CP15_ID_PFR1 0, c0, c1, 1
 #define CP15_CCSIDR  1, c0, c0, 0
 #define CP15_CLIDR   1, c0, c0, 1
 #define CP15_CSSELR  2, c0, c0, 0
@@ -168,6 +169,19 @@ static inline u32 read_cpsr(void)
     u32 v;
     __asm__ volatile("mrs\t%0, cpsr" : "=r"(v));
     return v;
+}
+
+/*
+ * VBAR (CP15 c12, c0, 0) requires ARMv7 Security Extensions (ID_PFR1[7:4] or
+ * [23:20] non-zero). Cortex-A9 (A5) implements them; Apple Swift (A6) does
+ * not, and writing VBAR there traps as an undefined instruction.
+ */
+static inline bool cpu_has_vbar(void)
+{
+    if ((cp15_read(CP15_MIDR) & 0x000f0000) != 0x000f0000)
+        return false;
+    u32 pfr1 = cp15_read(CP15_ID_PFR1);
+    return ((pfr1 >> 4) & 0xf) != 0 || ((pfr1 >> 20) & 0xf) != 0;
 }
 
 /* None of this exists on a 32-bit chip; the shared code asks anyway. */
