@@ -140,9 +140,16 @@ bool timeout_expired(u64 timeout)
     return expired;
 }
 
+#if defined(__arm__) && defined(M1N1_DIAG_FB)
+void a32_diag_dump_panic(void);
+#endif
+
 void flush_and_reboot(void)
 {
     iodev_console_flush();
+#if defined(__arm__) && defined(M1N1_DIAG_FB)
+    a32_diag_dump_panic();
+#endif
     reboot();
 }
 

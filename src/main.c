@@ -51,7 +51,7 @@ void get_device_info(void)
     if (target)
         printf("  Target: %s\n", target);
 
-    is_mac = !!strstr(model, "Mac");
+    is_mac = model && !!strstr(model, "Mac");
 
     int chosen = adt_path_offset(adt, "/chosen");
     if (chosen > 0) {
@@ -159,7 +159,7 @@ void run_actions(void)
 void next_stage_enter(void *entry, u32 r0, u32 r1, u32 r2);
 void l2cache_shutdown(void);
 #ifdef M1N1_DIAG_FB
-void a32_diag_fill(u32 rgb);
+void a32_diag_stripe(u32 idx, u32 rgb, const char *label);
 #endif
 
 /* The 32-bit chips: iBoot's picture stays up, and one core does all the work */
@@ -173,12 +173,20 @@ void m1n1_main(void)
 
     heapblock_init();
 
+#ifdef M1N1_DIAG_FB
+    a32_diag_stripe(7, 0x0000ffff, "7:FW+HEAP OK"); /* 7: CYAN */
+#endif
+
     mmu_init();
+
+#ifdef M1N1_DIAG_FB
+    a32_diag_stripe(8, 0x000080ff, "8:MMU_INIT OK"); /* 8: SKY BLUE */
+#endif
+
     wdt_disable();
 
 #ifdef M1N1_DIAG_FB
-    /* Stage 3 (YELLOW): firmware, heapblock, MMU, and WDT disable complete */
-    a32_diag_fill(0x00ffff00);
+    a32_diag_stripe(9, 0x000000ff, "9:WDT_DISABLE OK"); /* 9: BLUE */
 #endif
 
 #ifdef USE_FB
