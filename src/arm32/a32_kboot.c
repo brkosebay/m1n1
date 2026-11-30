@@ -360,6 +360,49 @@ static void *alloc_above_kernel(size_t size, size_t align)
     return heapblock_alloc_aligned(size, align);
 }
 
+/*
+ * The live ADT for Linux as an MTD named "adt" (phram), as the arm64 m1n1 gives
+ * it: Orchard's install receiver reads the ECID there. A copy above the kernel
+ * window, so the decompressor can't overwrite it before Linux reserves it.
+ */
+static int dt_set_adt_phram(void)
+{
+    u32 size = ALIGN_UP(cur_boot_args.devtree_size, SZ_4K);
+    void *copy;
+    char name[48];
+    fdt32_t reg[2];
+
+    if (!adt || !cur_boot_args.devtree_size) {
+        printf("FDT: no ADT to publish\n");
+        return 0;
+    }
+    copy = alloc_above_kernel(size, SZ_4K);
+    if (!copy)
+        bail("FDT: no memory for the ADT copy\n");
+    memset(copy, 0, size);
+    memcpy(copy, adt, cur_boot_args.devtree_size);
+
+    int rmem = fdt_path_offset(dt, "/reserved-memory");
+    if (rmem < 0)
+        bail("FDT: /reserved-memory not found\n");
+    if (fdt_address_cells(dt, rmem) != 1 || fdt_size_cells(dt, rmem) != 1)
+        bail("FDT: /reserved-memory cells are not 1/1\n");
+
+    snprintf(name, sizeof(name), "flash@%x", (u32)copy);
+    int node = fdt_add_subnode(dt, rmem, name);
+    if (node < 0)
+        bail("FDT: couldn't add the ADT phram node\n");
+    reg[0] = cpu_to_fdt32((u32)copy);
+    reg[1] = cpu_to_fdt32(size);
+    if (fdt_setprop_string(dt, node, "compatible", "phram") ||
+        fdt_setprop(dt, node, "reg", reg, sizeof(reg)) ||
+        fdt_setprop_string(dt, node, "label", "adt"))
+        bail("FDT: couldn't set up the ADT phram node\n");
+
+    printf("FDT: ADT (0x%x bytes) as MTD \"adt\" at %p\n", cur_boot_args.devtree_size, copy);
+    return 0;
+}
+
 int kboot_prepare_dt(void *fdt)
 {
     u32 floor = linux_ram_base() + KERNEL_WINDOW;
@@ -391,6 +434,8 @@ int kboot_prepare_dt(void *fdt)
     if (dt_set_serial_number())
         return -1;
     if (dt_set_mac_addresses())
+        return -1;
+    if (dt_set_adt_phram())
         return -1;
     if (dt_set_memory())
         return -1;
