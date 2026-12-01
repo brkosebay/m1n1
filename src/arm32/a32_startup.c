@@ -132,6 +132,14 @@ void _start_c(void *boot_args, void *base)
 
     adt = (void *)(ba->devtree - ba->virt_base + ba->phys_base);
 
+    /*
+     * iBEC's quiesce leaves SCTLR.A set (strict alignment checking). Clear it
+     * before the exception, ADT and Rust code run, as they assume unaligned
+     * accesses work.
+     */
+    cp15_write(CP15_SCTLR, cp15_read(CP15_SCTLR) & ~SCTLR_A);
+    sysop("isb");
+
     cp15_write(CP15_TPIDRPRW, 0);
 
     exception_initialize();
