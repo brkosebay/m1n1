@@ -39,6 +39,7 @@
 
 void dcache_invalidate_all(void);
 void mmu_off(void);
+void exception_fill_vector_page(u32 *page);
 
 uint64_t ram_base = 0;
 
@@ -47,7 +48,11 @@ uint64_t ram_base = 0;
  * would not keep the 16 KiB alignment the hardware wants.
  */
 static u32 *pagetable;
+static u32 *vec_l2;
+static u32 *vec_page;
 #define PAGETABLE_SIZE (SECTIONS * sizeof(u32))
+#define L2_TABLE_SIZE  1024
+#define VEC_PAGE_SIZE  4096
 
 static u32 cache_line(void)
 {
@@ -220,6 +225,8 @@ static void mmu_enable(void)
 
     sctlr &= ~(SCTLR_A | SCTLR_TRE | SCTLR_AFE | SCTLR_TE);
     sctlr |= SCTLR_M | SCTLR_C | SCTLR_I | SCTLR_Z;
+    if (vec_page)
+        sctlr |= SCTLR_V;
     cp15_write(CP15_SCTLR, sctlr);
     sysop("isb");
 }
@@ -246,6 +253,26 @@ void mmu_init(void)
     if (!dma_arena)
         dma_arena = heapblock_alloc_aligned(SECTION_SIZE, SECTION_SIZE);
     mmu_add_mapping((u32)dma_arena, (u32)dma_arena, SECTION_SIZE, MAIR_IDX_NORMAL_NC, PERM_RW);
+
+    if (!cpu_has_vbar()) {
+        /*
+         * Apple A6 (Swift) lacks Security Extensions / VBAR; map a 64-byte
+         * trampoline page at 0xffff0000 and set SCTLR.V=1, just as XNU does.
+         */
+        if (!vec_l2)
+            vec_l2 = heapblock_alloc_aligned(L2_TABLE_SIZE, L2_TABLE_SIZE);
+        if (!vec_page)
+            vec_page = heapblock_alloc_aligned(VEC_PAGE_SIZE, VEC_PAGE_SIZE);
+        memset(vec_l2, 0, L2_TABLE_SIZE);
+        memset(vec_page, 0, VEC_PAGE_SIZE);
+        exception_fill_vector_page(vec_page);
+        /* L2 Small Page: AP=11 (RW), C=1, B=1 (Normal WBWA), XN=0 -> 0x3e */
+        vec_l2[0xf0] = (u32)vec_page | 0x3e;
+        /* L1 Coarse Page Table at section 0xfff (0xfff00000..0xffffffff), domain 0 */
+        pagetable[SECTIONS - 1] = (u32)vec_l2 | 0x1;
+        sysop("dsb");
+        printf("MMU: high vectors at 0xffff0000 -> %p (no VBAR)\n", vec_page);
+    }
 
     mmu_enable();
 

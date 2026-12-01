@@ -92,6 +92,7 @@ mmu_off:
     mrc     p15, 0, r0, c1, c0, 0
     bic     r0, r0, #(1 << 0)           @ M
     bic     r0, r0, #(1 << 12)          @ I
+    bic     r0, r0, #(1 << 13)          @ V (clear high vectors before handover)
     mcr     p15, 0, r0, c1, c0, 0
     isb
     mov     r0, #0

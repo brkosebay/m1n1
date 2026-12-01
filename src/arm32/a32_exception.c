@@ -8,8 +8,17 @@
 extern char _vectors_start[0];
 extern char _exc_stack_bot[0];
 
+extern void v_reset(void);
+extern void v_undef(void);
+extern void v_svc(void);
+extern void v_pabt(void);
+extern void v_dabt(void);
+extern void v_irq(void);
+extern void v_fiq(void);
+
 void exc_set_stacks(void *stack_bottom);
 void exc_handler(u32 type, struct exc_info *ctx);
+void exception_fill_vector_page(u32 *page);
 
 volatile enum exc_guard_t exc_guard = GUARD_OFF;
 volatile int exc_count = 0;
@@ -34,12 +43,35 @@ static const char *const mode_names[32] = {
     [0x17] = "abort", [0x1b] = "undefined", [0x1f] = "system",
 };
 
+/*
+ * The vector page for CPUs without VBAR: mapped at 0xffff0000 with SCTLR.V
+ * set (mmu_init()), each vector loads its handler's address.
+ */
+void exception_fill_vector_page(u32 *page)
+{
+    for (int i = 0; i < 8; i++)
+        page[i] = 0xe59ff018; /* ldr pc, [pc, #0x18] */
+    page[8] = (u32)v_reset;
+    page[9] = (u32)v_undef;
+    page[10] = (u32)v_svc;
+    page[11] = (u32)v_pabt;
+    page[12] = (u32)v_dabt;
+    page[13] = (u32)v_reset;
+    page[14] = (u32)v_irq;
+    page[15] = (u32)v_fiq;
+}
+
 void exception_initialize(void)
 {
     exc_set_stacks(_exc_stack_bot);
-    /* Vectors at VBAR, not at the high or low fixed address */
+    /*
+     * Vectors at VBAR where the CPU has it. Without the Security Extensions
+     * (the A6's Swift) a VBAR write is undefined; mmu_init() maps the high
+     * vectors instead, as XNU does.
+     */
     cp15_write(CP15_SCTLR, cp15_read(CP15_SCTLR) & ~SCTLR_V);
-    cp15_write(CP15_VBAR, (u32)_vectors_start);
+    if (cpu_has_vbar())
+        cp15_write(CP15_VBAR, (u32)_vectors_start);
     sysop("isb");
 }
 
