@@ -14,6 +14,7 @@
 #define WDT_BARK_TIME 0x8
 #define WDT_CTRL      0xc
 
+#define WDT_CTRL_ENABLE   BIT(3)
 #define WDT_CTRL_RESET_EN BIT(2)
 
 static u64 wdt_base = 0;
@@ -47,5 +48,6 @@ void wdt_reboot(void)
     write32(wdt_base + WDT_CTRL, 0);
     write32(wdt_base + WDT_BITE_TIME, 0x100000);
     write32(wdt_base + WDT_CUR_TIME, 0);
-    write32(wdt_base + WDT_CTRL, WDT_CTRL_RESET_EN);
+    write32(wdt_base + WDT_CTRL, WDT_CTRL_ENABLE | WDT_CTRL_RESET_EN);
+    sysop("dsb");
 }
