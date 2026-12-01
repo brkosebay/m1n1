@@ -51,7 +51,7 @@ void get_device_info(void)
     if (target)
         printf("  Target: %s\n", target);
 
-    is_mac = !!strstr(model, "Mac");
+    is_mac = model && !!strstr(model, "Mac");
 
     int chosen = adt_path_offset(adt, "/chosen");
     if (chosen > 0) {
