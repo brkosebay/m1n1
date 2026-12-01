@@ -38,6 +38,24 @@ int uart_init(void)
         return -1;
     }
 
+#ifdef __arm__
+    /*
+     * The S5L8950X's (A6) production iBoot leaves the debug UART clock-gated
+     * unless /chosen/debug-enabled is set, and a read of a gated block stalls
+     * the bus there without a data abort. Leave the UART alone in that case.
+     */
+    int chosen = adt_path_offset(adt, "/chosen");
+    u32 chip = 0, debug_enabled = 0;
+    if (chosen > 0) {
+        ADT_GETPROP(adt, chosen, "chip-id", &chip);
+        ADT_GETPROP(adt, chosen, "debug-enabled", &debug_enabled);
+    }
+    if (chip == 0x8950 && !debug_enabled) {
+        uart_base = 0;
+        return -1;
+    }
+#endif
+
     /* A production iPhone's iBoot leaves the receiver off: turn it on (polled),
        or the proxy never hears the host. */
     ucon_from_iboot = read32(uart_base + UCON);
