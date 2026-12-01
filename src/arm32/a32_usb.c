@@ -30,17 +30,23 @@
 #define OPHYUNK1_OTG_ENABLE BIT(1)
 #define OPHYUNK4_START      0x200
 
-#define OPHYTUNE1_DEVICE 0x549
-#define OPHYTUNE2_DEVICE 0x2ff3
+#define OPHYTUNE1_DEVICE        0x549
+#define OPHYTUNE1_DEVICE_S5L8950X 0x749
+#define OPHYTUNE2_DEVICE        0x2ff3
 
 /*
- * Power-state registers of the A5 family's power manager (S5L8940X, 8942X,
- * 8945X). Their positions come from the pmgr node's device-clocks table, not
+ * Power-state registers of the 32-bit chips' power managers. Their positions
+ * come from each SoC's pmgr device-clocks table (and iBEC's USB init), not
  * from a formula over the clock-gate ids.
  */
-#define PMGR_UPERF   0x1080
-#define PMGR_USB_OTG 0x1084
-#define PMGR_USBREG  0x1098
+#define PMGR_A5_UPERF   0x1080
+#define PMGR_A5_USB_OTG 0x1084
+#define PMGR_A5_USBREG  0x1098
+
+#define PMGR_A6_UPERF   0x1084
+#define PMGR_A6_USB_OTG 0x1088
+#define PMGR_A6_USBREG  0x109c
+
 #define PMGR_GATE_ON 0xf
 
 #define DWC2_PCGCTL          0xe00
@@ -116,30 +122,47 @@ static int pmgr_gate_on(u64 reg)
     return -1;
 }
 
-static bool is_a5_family(void)
+static bool get_usb_pmgr_gates(u32 *uperf, u32 *usb_otg, u32 *usbreg)
 {
-    return chip_id == 0x8940 || chip_id == 0x8942 || chip_id == 0x8945;
+    switch (chip_id) {
+        case 0x8940:
+        case 0x8942:
+        case 0x8945:
+            *uperf = PMGR_A5_UPERF;
+            *usb_otg = PMGR_A5_USB_OTG;
+            *usbreg = PMGR_A5_USBREG;
+            return true;
+        case 0x8950:
+            *uperf = PMGR_A6_UPERF;
+            *usb_otg = PMGR_A6_USB_OTG;
+            *usbreg = PMGR_A6_USBREG;
+            return true;
+        default:
+            return false;
+    }
 }
 
-static bool phy_is_ready(u64 phy, u32 clksel)
+static bool phy_is_ready(u64 phy, u32 clksel, u32 tune1, u32 tune2)
 {
     return (read32(phy + OPHYCLK) & OPHYCLK_CLKSEL_MASK) == clksel &&
            read32(phy + OPHYPWR) == OPHYPWR_ACTIVE &&
            !(read32(phy + ORSTCON) & ORSTCON_PHYSWRESET) &&
-           read32(phy + OPHYTUNE1) == OPHYTUNE1_DEVICE &&
-           read32(phy + OPHYTUNE2) == OPHYTUNE2_DEVICE && read32(phy + OPHYUNK4) == OPHYUNK4_START;
+           read32(phy + OPHYTUNE1) == tune1 && read32(phy + OPHYTUNE2) == tune2 &&
+           read32(phy + OPHYUNK4) == OPHYUNK4_START;
 }
 
-static int usb_phy_init(int phy_node, u64 phy)
+static int usb_phy_init(int phy_node, u64 phy, u64 dwc2_regs)
 {
     /* Reference clock select: 0 = 12 MHz, 1 = 24 MHz, 2 = 48 MHz. These boards run it at 24. */
     u32 clksel = 1;
-    u32 tune1 = OPHYTUNE1_DEVICE, tune2 = OPHYTUNE2_DEVICE;
+    u32 tune1 = (chip_id == 0x8950) ? OPHYTUNE1_DEVICE_S5L8950X : OPHYTUNE1_DEVICE;
+    u32 tune2 = OPHYTUNE2_DEVICE;
+    u32 uperf_off, otg_off, reg_off;
 
     ADT_GETPROP(adt, phy_node, "uotgtune1-device", &tune1);
     ADT_GETPROP(adt, phy_node, "uotgtune2-device", &tune2);
 
-    if (is_a5_family()) {
+    if (get_usb_pmgr_gates(&uperf_off, &otg_off, &reg_off)) {
         int path[8];
         u64 pmgr;
 
@@ -149,14 +172,23 @@ static int usb_phy_init(int phy_node, u64 phy)
             return -1;
         }
         /* The chip's own firmware enables these parents in this order */
-        if (pmgr_gate_on(pmgr + PMGR_UPERF) || pmgr_gate_on(pmgr + PMGR_USB_OTG) ||
-            pmgr_gate_on(pmgr + PMGR_USBREG))
+        if (pmgr_gate_on(pmgr + uperf_off) || pmgr_gate_on(pmgr + otg_off) ||
+            pmgr_gate_on(pmgr + reg_off))
             return -1;
     } else {
         printf("usb: unknown chip 0x%x, keeping the power states the boot stage left\n", chip_id);
     }
 
-    if (!phy_is_ready(phy, clksel)) {
+    /*
+     * Match iBEC (S5L8950X usb_phy_init): ungate the controller's own PCLK/HCLK
+     * immediately after enabling PMGR gates and before touching PHY registers.
+     */
+    if (read32(dwc2_regs + DWC2_PCGCTL) & (DWC2_PCGCTL_STOPPCLK | DWC2_PCGCTL_GATEHCLK)) {
+        clear32(dwc2_regs + DWC2_PCGCTL, DWC2_PCGCTL_STOPPCLK | DWC2_PCGCTL_GATEHCLK);
+        udelay(100);
+    }
+
+    if (!phy_is_ready(phy, clksel, tune1, tune2)) {
         printf("usb: PHY was powered down, starting it\n");
         write32(phy + OPHYUNK4, OPHYUNK4_START);
         write32(phy + OPHYPWR, OPHYPWR_ACTIVE);
@@ -202,14 +234,8 @@ void usb_init(void)
 
     printf("usb: PHY at 0x%lx, controller at 0x%lx\n", phy, regs);
 
-    if (usb_phy_init(phy_node, phy))
+    if (usb_phy_init(phy_node, phy, regs))
         return;
-
-    /* The boot stage may have stopped the controller's own clocks as well */
-    if (read32(regs + DWC2_PCGCTL) & (DWC2_PCGCTL_STOPPCLK | DWC2_PCGCTL_GATEHCLK)) {
-        clear32(regs + DWC2_PCGCTL, DWC2_PCGCTL_STOPPCLK | DWC2_PCGCTL_GATEHCLK);
-        udelay(100);
-    }
 
     usb_type = USB_TYPE_DWC2;
 
