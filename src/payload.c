@@ -375,6 +375,14 @@ bool payload_splash(u32 **pixels, u32 *width, u32 *height)
 int payload_run(void)
 {
     const char *target = adt_getprop(adt, 0, "target-type", NULL);
+#ifdef __arm__
+    /* Some 32-bit ADTs (such as iPhone 5 / N42) omit target-type; their board
+     * name ("N42AP") is the first string of compatible while model is "iPhone5,2". */
+    if (!target)
+        target = adt_getprop(adt, 0, "compatible", NULL);
+    if (!target)
+        target = adt_getprop(adt, 0, "model", NULL);
+#endif
     if (target) {
         strcpy(expect_compatible, "apple,");
         char *p = expect_compatible + strlen(expect_compatible);
@@ -382,8 +390,10 @@ int payload_run(void)
             *p++ = tolower(*target++);
         }
 #ifdef __arm__
-        /* The 32-bit trees name a board as iBoot does, with "ap" behind the target type */
-        if (p + 2 < expect_compatible + sizeof(expect_compatible)) {
+        /* The 32-bit trees name a board as iBoot does, with "ap" behind the target type. */
+        size_t len = p - expect_compatible;
+        if ((len < 2 || p[-2] != 'a' || p[-1] != 'p') &&
+            p + 2 < expect_compatible + sizeof(expect_compatible)) {
             *p++ = 'a';
             *p++ = 'p';
         }
